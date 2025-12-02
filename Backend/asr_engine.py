@@ -79,7 +79,7 @@ class LocalWhisperASR:
 
 
 class GladiaASR:
-    """Gladia API ASR (cloud-based)"""
+    """Gladia API ASR (cloud-based) using v2.1 API"""
     
     def __init__(self, api_key: Optional[str] = None):
         """
@@ -90,54 +90,103 @@ class GladiaASR:
         """
         self.api_key = api_key or GLADIA_API_KEY
         if not self.api_key:
-            raise ValueError("Gladia API key is required")
+            raise ValueError("Gladia API key is required. Set GLADIA_API_KEY in .env file")
         
-        self.base_url = "https://api.gladia.io/v2/transcription"
+        self.upload_url = "https://api.gladia.io/v2/upload"
+        self.transcription_url = "https://api.gladia.io/v2/transcription"
     
-    async def transcribe(self, audio_path: Path, language: str = "en") -> ASRResult:
+    def transcribe(self, audio_path: Path, language: str = "en") -> ASRResult:
         """
-        Transcribe audio file using Gladia API
+        Transcribe audio file using Gladia API v2.1 (sync version)
         
         Args:
             audio_path: Path to audio file
-            language: Language code
+            language: Language code (e.g., 'en', 'es', 'fr')
         
         Returns:
             ASRResult with transcription and word timestamps
         """
-        async with httpx.AsyncClient(timeout=300.0) as client:
-            # Upload audio
+        print(f"→ Using Gladia ASR API...")
+        
+        try:
+            # Step 1: Upload audio file
+            print(f"  → Uploading audio to Gladia...")
             with open(audio_path, 'rb') as f:
-                files = {'audio': f}
-                headers = {'x-gladia-key': self.api_key}
-                
-                response = await client.post(
-                    self.base_url,
-                    headers=headers,
-                    files=files,
-                    data={
-                        'language': language,
-                        'output_format': 'json',
-                        'enable_word_timestamps': True
-                    }
+                upload_response = httpx.post(
+                    self.upload_url,
+                    headers={'x-gladia-key': self.api_key},
+                    files={'audio': f},
+                    timeout=120.0
                 )
-                response.raise_for_status()
-                result = response.json()
+                upload_response.raise_for_status()
+                audio_url = upload_response.json().get('audio_url')
+            
+            if not audio_url:
+                raise ValueError("Failed to upload audio to Gladia")
+            
+            print(f"  ✓ Audio uploaded")
+            
+            # Step 2: Request transcription
+            print(f"  → Requesting transcription...")
+            transcription_data = {
+                'audio_url': audio_url,
+                'enable_word_timestamps': True,
+                'diarization': False,  # We use SpeechBrain for diarization
+            }
+            
+            # Add language if specified
+            if language and language != 'auto':
+                transcription_data['language'] = language
+            
+            transcription_response = httpx.post(
+                self.transcription_url,
+                headers={
+                    'x-gladia-key': self.api_key,
+                    'Content-Type': 'application/json'
+                },
+                json=transcription_data,
+                timeout=300.0
+            )
+            transcription_response.raise_for_status()
+            result = transcription_response.json()
+            
+            print(f"  ✓ Transcription received")
+            
+            # Step 3: Parse response
+            # Gladia v2.1 response structure
+            result_data = result.get('result', {})
+            transcription_data = result_data.get('transcription', {})
+            
+            # Get full text
+            full_text = transcription_data.get('full_transcript', '')
+            
+            # Extract word-level timestamps from utterances
+            words = []
+            utterances = transcription_data.get('utterances', [])
+            
+            for utterance in utterances:
+                utterance_words = utterance.get('words', [])
+                for word_obj in utterance_words:
+                    words.append({
+                        'word': word_obj.get('word', '').strip(),
+                        'start': float(word_obj.get('start', 0.0)),
+                        'end': float(word_obj.get('end', 0.0))
+                    })
+            
+            print(f"  ✓ Parsed {len(words)} words with timestamps")
+            
+            return ASRResult(text=full_text, words=words)
         
-        # Parse Gladia response (adjust based on actual API response format)
-        full_text = result.get('transcription', {}).get('full_transcript', '')
-        
-        # Extract word-level timestamps
-        words = []
-        for utterance in result.get('transcription', {}).get('utterances', []):
-            for word_obj in utterance.get('words', []):
-                words.append({
-                    'word': word_obj.get('word', ''),
-                    'start': word_obj.get('start', 0.0),
-                    'end': word_obj.get('end', 0.0)
-                })
-        
-        return ASRResult(text=full_text, words=words)
+        except httpx.HTTPStatusError as e:
+            error_detail = e.response.text
+            print(f"  ✗ Gladia API error: {e.response.status_code} - {error_detail}")
+            raise ValueError(f"Gladia API error ({e.response.status_code}): {error_detail}")
+        except httpx.RequestError as e:
+            print(f"  ✗ Network error: {str(e)}")
+            raise ValueError(f"Failed to connect to Gladia API: {str(e)}")
+        except Exception as e:
+            print(f"  ✗ Unexpected error: {str(e)}")
+            raise ValueError(f"Gladia transcription failed: {str(e)}")
 
 
 # Singleton instances

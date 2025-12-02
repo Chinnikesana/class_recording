@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: classroom-diarizer-backend
+    env: python
+    # (optional) plan: free
+    repo: https://github.com/Chinnikesana/classroom-diarizer
+    branch: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    pullRequestPreviews: false
+    envVars:
+      - key: SPEAKER_MATCH_THRESHOLD
+        value: "0.4"
+    secretEnvVars:
+      - key: GLADIA_API_KEY
+        # leave empty here in the repo; set actual value in Render dashboard secrets.
+        value: ""

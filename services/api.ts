@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { EnrollStudentResponse, ProcessAudioResponse } from '../types';
 // FastAPI backend URL
-const API_BASE_URL =(import.meta as any).env?.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || 'http://localhost:8000';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -40,6 +40,19 @@ export const processClassAudio = async (audioFile: Blob): Promise<ProcessAudioRe
   formData.append('file', audioFile, 'class_session.wav');
 
   const response = await api.post<ProcessAudioResponse>('/process_audio', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  return response.data;
+};
+
+// Process class audio with Gladia ASR + speaker diarization
+export const processClassAudioGladia = async (audioFile: Blob): Promise<ProcessAudioResponse> => {
+  const formData = new FormData();
+  formData.append('file', audioFile, 'class_session.wav');
+
+  const response = await api.post<ProcessAudioResponse>('/process_audio_gladia', formData, {
     headers: {
       'Content-Type': 'multipart/form-data',
     },

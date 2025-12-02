@@ -25,6 +25,7 @@ from utils.audio_utils import convert_to_wav
 from embedding_extractor import get_embedding_extractor
 from speaker_database import get_speaker_database
 from audio_processor import get_audio_processor
+from audio_processor_gladia import get_gladia_audio_processor
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -52,6 +53,7 @@ async def root():
         "endpoints": [
             "/enroll_student",
             "/process_audio",
+            "/process_audio_gladia",
             "/health",
             "/speakers"
         ]
@@ -221,6 +223,80 @@ async def process_audio(file: UploadFile = File(...)):
         print(f"✗ PROCESSING FAILED: {str(e)}")
         print(f"{'='*60}\n")
         raise HTTPException(status_code=500, detail=f"Processing failed: {str(e)}")
+
+
+@app.post("/process_audio_gladia")
+async def process_audio_gladia(file: UploadFile = File(...)):
+    """
+    Process class audio with Gladia ASR + speaker diarization
+    
+    Uses Gladia API for transcription but same SpeechBrain + FAISS 
+    speaker matching as the Whisper endpoint.
+    
+    Args:
+        file: Audio file of the class session
+    
+    Returns:
+        Transcript with speaker labels and timestamps
+    """
+    try:
+        print(f"\n{'='*60}")
+        print(f"PROCESSING CLASS AUDIO (GLADIA ASR)")
+        print(f"{'='*60}")
+        
+        # Save uploaded file
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        upload_path = UPLOADS_DIR / f"class_gladia_{timestamp}_upload.wav"
+        
+        with open(upload_path, "wb") as f:
+            shutil.copyfileobj(file.file, f)
+        
+        print(f"→ Saved uploaded file: {upload_path.name}")
+        
+        # Convert to WAV
+        wav_path = UPLOADS_DIR / f"class_gladia_{timestamp}.wav"
+        convert_to_wav(upload_path, wav_path, sample_rate=16000, channels=1)
+        print(f"→ Converted to WAV: {wav_path.name}")
+        
+        # Process audio (Gladia ASR + SpeechBrain Diarization)
+        try:
+            processor = get_gladia_audio_processor()
+        except ValueError as e:
+            # Gladia API key not configured
+            raise HTTPException(status_code=400, detail=str(e))
+        
+        segments = processor.process_audio(wav_path)
+        
+        # Convert to JSON format
+        transcript = [seg.to_dict() for seg in segments]
+        
+        # Save transcript to file
+        transcript_path = TRANSCRIPTS_DIR / f"transcript_gladia_{timestamp}.json"
+        with open(transcript_path, 'w') as f:
+            json.dump(transcript, f, indent=2)
+        
+        # Also save as readable text
+        text_path = TRANSCRIPTS_DIR / f"transcript_gladia_{timestamp}.txt"
+        with open(text_path, 'w') as f:
+            for seg in segments:
+                f.write(f"[{seg.to_dict()['start']} - {seg.to_dict()['end']}] {seg.speaker}: {seg.text}\n")
+        
+        print(f"✓ Saved transcript: {transcript_path.name}")
+        print(f"✓ PROCESSING COMPLETE: {len(segments)} segments")
+        print(f"{'='*60}\n")
+        
+        return {
+            "transcript": transcript,
+            "file": str(transcript_path),
+            "engine": "gladia"
+        }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"✗ GLADIA PROCESSING FAILED: {str(e)}")
+        print(f"{'='*60}\n")
+        raise HTTPException(status_code=500, detail=f"Gladia processing failed: {str(e)}")
 
 
 if __name__ == "__main__":

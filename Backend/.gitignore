@@ -1,0 +1,42 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv
+
+# Storage directories
+storage/enrollment_audio/*
+storage/enrollment_embeddings/*
+storage/uploads/*
+storage/transcripts/*
+storage/*.faiss
+storage/*.json
+
+# But keep the directory structure
+!storage/.gitkeep
+!storage/enrollment_audio/.gitkeep
+!storage/enrollment_embeddings/.gitkeep
+!storage/uploads/.gitkeep
+!storage/transcripts/.gitkeep
+
+# Model caches
+pretrained_models/
+.cache/
+models/
+
+# Environment
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

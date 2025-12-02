@@ -1,0 +1,28 @@
+fastapi==0.115.0
+uvicorn[standard]==0.32.0
+python-multipart==0.0.18
+pydantic==2.10.3
+python-dotenv==1.0.1
+
+# Audio Processing
+pydub==0.25.1
+soundfile==0.12.1
+librosa==0.10.2.post1
+
+# ML/AI
+torch==2.5.1
+torchaudio==2.5.1
+speechbrain==1.0.2
+transformers==4.47.1
+
+# Vector Database
+faiss-cpu==1.9.0
+numpy==1.26.4
+
+# ASR (WhisperX alternative - using faster-whisper)
+faster-whisper==1.1.0
+openai-whisper==20231117
+
+# HTTP requests for Gladia API
+httpx==0.28.1
+aiofiles==24.1.0

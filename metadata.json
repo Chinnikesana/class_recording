@@ -1,0 +1,7 @@
+{
+  "name": "Classroom Diarizer",
+  "description": "Voice enrollment and classroom audio diarization interface.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

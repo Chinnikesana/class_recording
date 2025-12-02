@@ -1,4 +1,3 @@
-```typescript
 import React, { useEffect } from 'react';
 import { Mic, Square, Play, Trash2, RefreshCw } from 'lucide-react';
 import { useAudioRecorder } from '../hooks/useAudioRecorder';
@@ -7,7 +6,7 @@ interface RecorderInterfaceProps {
   label: string;
   onAudioReady: (blob: Blob) => void;
   isProcessing?: boolean;
-  onBlobChange?: (blob: Blob | null) => void; // New prop to expose blob changes
+  onBlobChange?: (blob: Blob | null) => void;
 }
 
 export const RecorderInterface: React.FC<RecorderInterfaceProps> = ({
@@ -37,14 +36,11 @@ export const RecorderInterface: React.FC<RecorderInterfaceProps> = ({
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${ mins.toString().padStart(2, '0') }:${ secs.toString().padStart(2, '0') } `;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
   const handleStop = () => {
     stopRecording();
-    // Small delay to ensure blob is set in state (though the hook handles it via effect,
-    // we might need to wait for the user to explicitly click 'Use Audio' or similar).
-    // In this simplified flow, we'll let the user review before "submitting".
   };
 
   const handleSubmit = () => {
@@ -58,7 +54,7 @@ export const RecorderInterface: React.FC<RecorderInterfaceProps> = ({
       <h3 className="text-lg font-semibold text-slate-700 mb-4">{label}</h3>
 
       {/* Timer / Visualizer Placeholder */}
-      <div className={`relative flex items - center justify - center w - 32 h - 32 rounded - full mb - 6 transition - all duration - 300 ${ isRecording ? 'bg-red-50 ring-4 ring-red-100' : 'bg-slate-50' } `}>
+      <div className={`relative flex items-center justify-center w-32 h-32 rounded-full mb-6 transition-all duration-300 ${isRecording ? 'bg-red-50 ring-4 ring-red-100' : 'bg-slate-50'}`}>
         {isRecording && (
           <span className="absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-20 animate-ping"></span>
         )}

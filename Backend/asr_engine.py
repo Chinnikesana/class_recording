@@ -130,7 +130,6 @@ class GladiaASR:
             print(f"  → Requesting transcription...")
             transcription_data = {
                 'audio_url': audio_url,
-                'enable_word_timestamps': True,
                 'diarization': False,  # We use SpeechBrain for diarization
             }
             
@@ -148,21 +147,55 @@ class GladiaASR:
                 timeout=300.0
             )
             transcription_response.raise_for_status()
-            result = transcription_response.json()
+            post_result = transcription_response.json()
             
-            print(f"  ✓ Transcription received")
+            # Step 3: Poll for results (Gladia v2 is async)
+            result_url = post_result.get('result_url')
+            if not result_url:
+                raise ValueError(f"No result_url in Gladia response: {post_result}")
             
-            # Step 3: Parse response
-            # Gladia v2.1 response structure
+            print(f"  → Polling for transcription results...")
+            max_polls = 60  # Poll for up to 60 seconds
+            poll_count = 0
+            
+            import time
+            while poll_count < max_polls:
+                poll_response = httpx.get(
+                    result_url,
+                    headers={'x-gladia-key': self.api_key},
+                    timeout=30.0
+                )
+                poll_response.raise_for_status()
+                result = poll_response.json()
+                
+                status = result.get('status')
+                
+                if status == 'done':
+                    print(f"  ✓ Transcription completed")
+                    break
+                elif status == 'error':
+                    error_msg = result.get('error', 'Unknown error')
+                    raise ValueError(f"Gladia transcription failed: {error_msg}")
+                else:
+                    print(f"  → Status: {status} (polling {poll_count + 1}/{max_polls})...")
+                    time.sleep(1)
+                    poll_count += 1
+            
+            if poll_count >= max_polls:
+                raise ValueError("Gladia transcription timeout - exceeded max polling time")
+            
+            # Step 4: Parse completed result
             result_data = result.get('result', {})
-            transcription_data = result_data.get('transcription', {})
+            transcription_obj = result_data.get('transcription', {})
             
             # Get full text
-            full_text = transcription_data.get('full_transcript', '')
+            full_text = transcription_obj.get('full_transcript', '')
             
             # Extract word-level timestamps from utterances
             words = []
-            utterances = transcription_data.get('utterances', [])
+            utterances = transcription_obj.get('utterances', [])
+            
+            print(f"  → Found {len(utterances)} utterances")
             
             for utterance in utterances:
                 utterance_words = utterance.get('words', [])
@@ -174,6 +207,9 @@ class GladiaASR:
                     })
             
             print(f"  ✓ Parsed {len(words)} words with timestamps")
+            
+            if not words and full_text:
+                print(f"  ⚠ Warning: Got text but no word timestamps - text length: {len(full_text)}")
             
             return ASRResult(text=full_text, words=words)
         

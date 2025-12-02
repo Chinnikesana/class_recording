@@ -6,6 +6,9 @@ from dotenv import load_dotenv
 os.environ['HF_HUB_DISABLE_SYMLINKS_WARNING'] = '1'
 os.environ['HF_HUB_DISABLE_SYMLINKS'] = '1'
 
+# Fix for OpenMP library conflict (common on Windows with PyTorch/SpeechBrain)
+os.environ['KMP_DUPLICATE_LIB_OK'] = 'TRUE'
+
 load_dotenv()
 
 # Base directory
